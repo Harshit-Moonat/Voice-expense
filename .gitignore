@@ -3,3 +3,7 @@ build/
 local.properties
 .idea/
 *.iml
+
+# Ignore unwanted local files
+.trashed-*
+app/debug.keystore

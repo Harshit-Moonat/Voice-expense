@@ -1,154 +1,401 @@
 package com.harshit.voiceexpense
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.DatePickerDialog
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.Button
+import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import android.widget.Toast
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+private const val T_EXPENSE = 0
+private const val T_CAT = 1
+private const val T_DAY = 2
+private const val T_HEAD = 3
+
+class Row(
+    val type: Int,
+    val title: String = "",
+    val sub: String = "",
+    val amount: Double = 0.0,
+    val emoji: String = "",
+    val color: Int = 0,
+    val fraction: Float = 0f,
+    val ts: Long = 0L,
+    val expense: Expense? = null
+)
+
 class MainActivity : Activity() {
-    private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-    private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
-
     private lateinit var db: Db
-    private lateinit var titleView: TextView
-    private lateinit var totalView: TextView
-    private lateinit var adapter: ArrayAdapter<String>
-    private val labels = ArrayList<String>()
-    private val ids = ArrayList<Long>()
-    private var monthMode = false
-    private var offset = 0
+    private lateinit var p: Palette
+    private lateinit var dateText: TextView
+    private lateinit var totalAmount: TextView
+    private lateinit var totalSub: TextView
+    private lateinit var dailyTab: TextView
+    private lateinit var monthlyTab: TextView
+    private lateinit var emptyView: TextView
+    private lateinit var scrim: View
+    private lateinit var drawer: LinearLayout
 
-    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+    private val rows = ArrayList<Row>()
+    private val adapter = RowAdapter()
+    private val cur: Calendar = Calendar.getInstance()
+    private var monthMode = false
+    private var drawerOpen = false
+    private val drawerWidth: Int get() = dp(280)
+
+    private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         db = Db(this)
+        p = palette()
+        window.statusBarColor = p.bg
+        window.navigationBarColor = p.bg
+        if (!p.dark) {
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
 
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setPadding(dp(16), dp(32), dp(16), dp(16))
+        val content = LinearLayout(this)
+        content.orientation = LinearLayout.VERTICAL
+        content.setBackgroundColor(p.bg)
+        content.setPadding(dp(16), dp(8), dp(16), dp(16))
 
-        val tabs = LinearLayout(this)
-        val dailyBtn = Button(this); dailyBtn.text = "Daily"
-        val monthBtn = Button(this); monthBtn.text = "Monthly"
-        tabs.addView(dailyBtn, LinearLayout.LayoutParams(0, WRAP, 1f))
-        tabs.addView(monthBtn, LinearLayout.LayoutParams(0, WRAP, 1f))
-        root.addView(tabs)
+        // Header: hamburger + title
+        val header = LinearLayout(this)
+        header.gravity = Gravity.CENTER_VERTICAL
+        val menu = tv("☰", 24f, p.text)
+        menu.setPadding(dp(8), dp(8), dp(16), dp(8))
+        menu.setOnClickListener { setDrawer(true) }
+        header.addView(menu)
+        header.addView(tv("Voice Expenses", 20f, p.text, true))
+        content.addView(header)
 
+        // Daily / Monthly switch
+        val seg = LinearLayout(this)
+        seg.background = rounded(p.chip, dp(24))
+        seg.setPadding(dp(4), dp(4), dp(4), dp(4))
+        dailyTab = tv("Daily", 15f, p.text, true)
+        monthlyTab = tv("Monthly", 15f, p.text, true)
+        for (t in listOf(dailyTab, monthlyTab)) {
+            t.gravity = Gravity.CENTER
+            t.setPadding(0, dp(10), 0, dp(10))
+            seg.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        dailyTab.setOnClickListener { monthMode = false; refresh() }
+        monthlyTab.setOnClickListener { monthMode = true; refresh() }
+        content.addView(seg, lp(MATCH, WRAP).apply { topMargin = dp(12) })
+
+        // Date navigation: ‹  [📅 Today]  ›
         val nav = LinearLayout(this)
         nav.gravity = Gravity.CENTER_VERTICAL
-        val prev = Button(this); prev.text = "‹"
-        val next = Button(this); next.text = "›"
-        titleView = TextView(this)
-        titleView.textSize = 18f
-        titleView.gravity = Gravity.CENTER
+        val prev = tv("‹", 28f, p.text)
+        prev.setPadding(dp(16), 0, dp(16), dp(4))
+        val next = tv("›", 28f, p.text)
+        next.setPadding(dp(16), 0, dp(16), dp(4))
+        dateText = tv("", 16f, p.text, true)
+        dateText.gravity = Gravity.CENTER
+        dateText.background = btnBg(p.surface, dp(20))
+        dateText.setPadding(dp(16), dp(10), dp(16), dp(10))
+        dateText.setOnClickListener { pickDate() }
+        prev.setOnClickListener {
+            cur.add(if (monthMode) Calendar.MONTH else Calendar.DAY_OF_YEAR, -1)
+            refresh()
+        }
+        next.setOnClickListener {
+            val now = System.currentTimeMillis()
+            if (monthMode) {
+                if (Dates.monthStart(cur, 1) <= now) { cur.add(Calendar.MONTH, 1); refresh() }
+            } else {
+                if (Dates.dayStart(cur, 1) <= now) { cur.add(Calendar.DAY_OF_YEAR, 1); refresh() }
+            }
+        }
         nav.addView(prev)
-        nav.addView(titleView, LinearLayout.LayoutParams(0, WRAP, 1f))
+        nav.addView(dateText, LinearLayout.LayoutParams(0, WRAP, 1f))
         nav.addView(next)
-        root.addView(nav)
+        content.addView(nav, lp(MATCH, WRAP).apply { topMargin = dp(10) })
 
-        totalView = TextView(this)
-        totalView.textSize = 40f
-        totalView.typeface = Typeface.DEFAULT_BOLD
-        totalView.gravity = Gravity.CENTER
-        totalView.setPadding(0, dp(8), 0, dp(8))
-        root.addView(totalView)
+        // Total card
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.VERTICAL
+        card.background = rounded(p.primary, dp(24))
+        card.setPadding(dp(20), dp(16), dp(20), dp(16))
+        val cardLabel = tv("Total spent", 13f, p.onPrimary)
+        cardLabel.alpha = 0.8f
+        totalAmount = tv("", 38f, p.onPrimary, true)
+        totalSub = tv("", 13f, p.onPrimary)
+        totalSub.alpha = 0.8f
+        card.addView(cardLabel)
+        card.addView(totalAmount)
+        card.addView(totalSub)
+        content.addView(card, lp(MATCH, WRAP).apply { topMargin = dp(12) })
 
+        // List
         val frame = FrameLayout(this)
         val listView = ListView(this)
-        val empty = TextView(this)
-        empty.text = "No expenses yet.\nTap the mic and say “100 rs on petrol”"
-        empty.gravity = Gravity.CENTER
-        empty.setTextColor(Color.GRAY)
-        frame.addView(listView, FrameLayout.LayoutParams(MATCH, MATCH))
-        frame.addView(empty, FrameLayout.LayoutParams(MATCH, MATCH))
-        listView.emptyView = empty
-        root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f))
-
-        val mic = Button(this)
-        mic.text = "🎤  Add by voice"
-        mic.textSize = 18f
-        root.addView(mic, LinearLayout.LayoutParams(MATCH, WRAP))
-
-        setContentView(root)
-
-        adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
+        listView.divider = null
+        listView.dividerHeight = 0
+        listView.selector = ColorDrawable(0)
+        listView.isVerticalScrollBarEnabled = false
         listView.adapter = adapter
+        listView.setOnItemClickListener { _, _, pos, _ -> onRowClick(rows[pos]) }
+        emptyView = tv("", 15f, p.subtext)
+        emptyView.gravity = Gravity.CENTER
+        frame.addView(listView, FrameLayout.LayoutParams(MATCH, MATCH))
+        frame.addView(emptyView, FrameLayout.LayoutParams(MATCH, MATCH))
+        listView.emptyView = emptyView
+        content.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
-        dailyBtn.setOnClickListener { monthMode = false; offset = 0; refresh() }
-        monthBtn.setOnClickListener { monthMode = true; offset = 0; refresh() }
-        prev.setOnClickListener { offset--; refresh() }
-        next.setOnClickListener { if (offset < 0) { offset++; refresh() } }
-        mic.setOnClickListener { startActivity(Intent(this, VoiceActivity::class.java)) }
+        // Bottom actions
+        val bar = LinearLayout(this)
+        val addBtn = tv("＋  Add", 17f, p.primary, true)
+        addBtn.gravity = Gravity.CENTER
+        addBtn.setPadding(0, dp(16), 0, dp(16))
+        addBtn.background = btnBg(p.chip, dp(28))
+        addBtn.setOnClickListener { openEditor(null) }
+        val micBtn = tv("🎤  Speak", 17f, p.onPrimary, true)
+        micBtn.gravity = Gravity.CENTER
+        micBtn.setPadding(0, dp(16), 0, dp(16))
+        micBtn.background = btnBg(p.primary, dp(28))
+        micBtn.setOnClickListener { startActivity(Intent(this, VoiceActivity::class.java)) }
+        bar.addView(addBtn, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.addView(micBtn, LinearLayout.LayoutParams(0, WRAP, 1.4f).apply { marginStart = dp(10) })
+        content.addView(bar, lp(MATCH, WRAP).apply { topMargin = dp(8) })
 
-        listView.setOnItemLongClickListener { _, _, pos, _ ->
-            val id = ids.getOrNull(pos) ?: -1L
-            if (id > 0) {
-                AlertDialog.Builder(this)
-                    .setMessage("Delete this expense?")
-                    .setPositiveButton("Delete") { _, _ ->
-                        db.delete(id)
-                        ExpenseWidget.refresh(this)
-                        refresh()
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
-            }
-            true
-        }
+        // Hamburger drawer
+        scrim = View(this)
+        scrim.setBackgroundColor(p.scrim)
+        scrim.visibility = View.GONE
+        scrim.setOnClickListener { setDrawer(false) }
+
+        drawer = LinearLayout(this)
+        drawer.orientation = LinearLayout.VERTICAL
+        drawer.setBackgroundColor(p.surface)
+        drawer.setPadding(dp(20), dp(56), dp(20), dp(20))
+        drawer.elevation = dp(16).toFloat()
+        drawer.translationX = -drawerWidth.toFloat()
+        drawer.addView(tv("Voice Expenses", 20f, p.text, true))
+        drawer.addView(tv("Your personal expense tracker", 13f, p.subtext))
+        drawer.addView(menuItem("☁️", "Backup & restore", "Coming soon") { soon() }, lp(MATCH, WRAP).apply { topMargin = dp(28) })
+        drawer.addView(menuItem("⚙️", "Settings", "Coming soon") { soon() }, lp(MATCH, WRAP).apply { topMargin = dp(6) })
+        drawer.addView(menuItem("ℹ️", "About", "Version 2.0") {
+            Toast.makeText(this, "Voice Expenses 2.0 · data stays on this phone", Toast.LENGTH_SHORT).show()
+        }, lp(MATCH, WRAP).apply { topMargin = dp(6) })
+
+        val root = FrameLayout(this)
+        root.addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
+        root.addView(scrim, FrameLayout.LayoutParams(MATCH, MATCH))
+        root.addView(drawer, FrameLayout.LayoutParams(drawerWidth, MATCH))
+        setContentView(root)
     }
 
     override fun onResume() {
         super.onResume()
         refresh()
+        ExpenseWidget.refresh(this)
+        if (intent.getBooleanExtra("open_add", false)) {
+            intent.removeExtra("open_add")
+            openEditor(null)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    override fun onBackPressed() {
+        if (drawerOpen) setDrawer(false) else super.onBackPressed()
+    }
+
+    private fun soon() {
+        Toast.makeText(this, "Coming soon", Toast.LENGTH_SHORT).show()
+        setDrawer(false)
+    }
+
+    private fun menuItem(emoji: String, title: String, sub: String, onClick: () -> Unit): LinearLayout {
+        val item = LinearLayout(this)
+        item.gravity = Gravity.CENTER_VERTICAL
+        item.setPadding(dp(12), dp(12), dp(12), dp(12))
+        item.background = btnBg(p.surface, dp(14))
+        item.addView(tv(emoji, 20f, p.text))
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.addView(tv(title, 16f, p.text, true))
+        col.addView(tv(sub, 12f, p.subtext))
+        item.addView(col, lp(WRAP, WRAP).apply { marginStart = dp(14) })
+        item.setOnClickListener { onClick() }
+        return item
+    }
+
+    private fun setDrawer(open: Boolean) {
+        drawerOpen = open
+        if (open) {
+            scrim.visibility = View.VISIBLE
+            scrim.alpha = 0f
+            scrim.animate().alpha(1f).setDuration(180).start()
+            drawer.animate().translationX(0f).setDuration(200).start()
+        } else {
+            scrim.animate().alpha(0f).setDuration(180).withEndAction { scrim.visibility = View.GONE }.start()
+            drawer.animate().translationX(-drawerWidth.toFloat()).setDuration(200).start()
+        }
+    }
+
+    private fun pickDate() {
+        val d = DatePickerDialog(
+            this,
+            DatePickerDialog.OnDateSetListener { _, y, m, day ->
+                cur.set(y, m, day)
+                refresh()
+            },
+            cur.get(Calendar.YEAR), cur.get(Calendar.MONTH), cur.get(Calendar.DAY_OF_MONTH)
+        )
+        d.datePicker.maxDate = System.currentTimeMillis()
+        if (monthMode) d.setTitle("Pick any day in the month")
+        d.show()
+    }
+
+    private fun openEditor(e: Expense?) {
+        ExpenseEditor.show(this, db, e, if (monthMode) null else cur) { refresh() }
+    }
+
+    private fun onRowClick(r: Row) {
+        if (r.type == T_EXPENSE) {
+            openEditor(r.expense)
+        } else if (r.type == T_DAY) {
+            cur.timeInMillis = r.ts
+            monthMode = false
+            refresh()
+        }
     }
 
     private fun refresh() {
-        labels.clear()
-        ids.clear()
+        rows.clear()
+
+        dailyTab.background = if (!monthMode) rounded(p.primary, dp(20)) else ColorDrawable(0)
+        dailyTab.setTextColor(if (!monthMode) p.onPrimary else p.text)
+        monthlyTab.background = if (monthMode) rounded(p.primary, dp(20)) else ColorDrawable(0)
+        monthlyTab.setTextColor(if (monthMode) p.onPrimary else p.text)
+
         if (!monthMode) {
-            val from = Dates.startOfDay(offset)
-            val to = Dates.startOfDay(offset + 1)
-            titleView.text = when (offset) {
-                0 -> "Today"
-                -1 -> "Yesterday"
+            val from = Dates.dayStart(cur)
+            val to = Dates.dayStart(cur, 1)
+            val label = when (from) {
+                Dates.startOfDay(0) -> "Today"
+                Dates.startOfDay(-1) -> "Yesterday"
                 else -> SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(from))
             }
-            totalView.text = money(db.total(from, to))
-            val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
-            for (e in db.between(from, to)) {
-                labels.add("${money(e.amount)}  ·  ${e.note}      ${timeFmt.format(Date(e.ts))}")
-                ids.add(e.id)
+            dateText.text = "📅  $label"
+            val list = db.between(from, to)
+            totalAmount.text = money(db.total(from, to))
+            totalSub.text = if (list.size == 1) "1 expense" else "${list.size} expenses"
+            val tf = SimpleDateFormat("h:mm a", Locale.getDefault())
+            for (e in list) {
+                val c = Categories.byName(e.category)
+                rows.add(Row(T_EXPENSE, e.note, c.name + " · " + tf.format(Date(e.ts)), e.amount, c.emoji, c.color, expense = e))
             }
+            emptyView.text = "No expenses on this day.\nTap ＋ Add or 🎤 Speak."
         } else {
-            val from = Dates.startOfMonth(offset)
-            val to = Dates.startOfMonth(offset + 1)
-            titleView.text = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(from))
-            totalView.text = money(db.total(from, to))
-            val dayFmt = SimpleDateFormat("EEE, d MMM", Locale.getDefault())
-            val byDay = LinkedHashMap<String, Double>()
-            for (e in db.between(from, to)) {
-                val k = dayFmt.format(Date(e.ts))
-                byDay[k] = (byDay[k] ?: 0.0) + e.amount
+            val from = Dates.monthStart(cur)
+            val to = Dates.monthStart(cur, 1)
+            dateText.text = "📅  " + SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(from))
+            val total = db.total(from, to)
+            val list = db.between(from, to)
+            totalAmount.text = money(total)
+            totalSub.text = if (list.size == 1) "1 expense" else "${list.size} expenses"
+            if (list.isNotEmpty()) {
+                rows.add(Row(T_HEAD, "BY CATEGORY"))
+                for ((name, sum) in db.byCategory(from, to)) {
+                    val c = Categories.byName(name)
+                    val share = (sum / total).toFloat()
+                    rows.add(Row(T_CAT, c.name, "${(share * 100).toInt()}%", sum, c.emoji, c.color, share))
+                }
+                rows.add(Row(T_HEAD, "BY DAY"))
+                val sums = LinkedHashMap<Long, Double>()
+                val counts = HashMap<Long, Int>()
+                for (e in list) {
+                    val c = Calendar.getInstance()
+                    c.timeInMillis = e.ts
+                    val k = Dates.dayStart(c)
+                    sums[k] = (sums[k] ?: 0.0) + e.amount
+                    counts[k] = (counts[k] ?: 0) + 1
+                }
+                val df = SimpleDateFormat("EEE, d MMM", Locale.getDefault())
+                for ((k, v) in sums) {
+                    val n = counts[k] ?: 0
+                    rows.add(Row(T_DAY, df.format(Date(k)), if (n == 1) "1 expense" else "$n expenses", v, ts = k))
+                }
             }
-            for ((k, v) in byDay) {
-                labels.add("$k      ${money(v)}")
-                ids.add(-1L)
-            }
+            emptyView.text = "No expenses this month."
         }
         adapter.notifyDataSetChanged()
+    }
+
+    private fun buildRow(r: Row): View {
+        val wrap = FrameLayout(this)
+        wrap.setPadding(0, dp(4), 0, dp(4))
+
+        if (r.type == T_HEAD) {
+            val h = tv(r.title, 12f, p.subtext, true)
+            h.setPadding(dp(4), dp(14), 0, dp(4))
+            h.letterSpacing = 0.08f
+            wrap.addView(h)
+            return wrap
+        }
+
+        val card = LinearLayout(this)
+        card.gravity = Gravity.CENTER_VERTICAL
+        card.setPadding(dp(14), dp(12), dp(14), dp(12))
+        card.background = btnBg(p.surface, dp(18))
+
+        val badge = tv(if (r.type == T_DAY) "📅" else r.emoji, 20f, p.text)
+        badge.gravity = Gravity.CENTER
+        val tint = if (r.type == T_DAY) p.chip else (r.color and 0x00FFFFFF) or 0x33000000
+        badge.background = rounded(tint, dp(14))
+        card.addView(badge, LinearLayout.LayoutParams(dp(44), dp(44)))
+
+        val mid = LinearLayout(this)
+        mid.orientation = LinearLayout.VERTICAL
+        mid.addView(tv(r.title, 16f, p.text, true))
+        mid.addView(tv(r.sub, 13f, p.subtext))
+        if (r.type == T_CAT) {
+            val bar = LinearLayout(this)
+            bar.background = rounded(p.chip, dp(3))
+            val fill = View(this)
+            fill.background = rounded(r.color, dp(3))
+            bar.addView(fill, LinearLayout.LayoutParams(0, dp(6), r.fraction.coerceAtLeast(0.03f)))
+            bar.addView(View(this), LinearLayout.LayoutParams(0, dp(6), (1f - r.fraction).coerceAtLeast(0.001f)))
+            mid.addView(bar, lp(MATCH, dp(6)).apply { topMargin = dp(6) })
+        }
+        card.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+            marginStart = dp(12)
+            marginEnd = dp(8)
+        })
+        card.addView(tv(money(r.amount), 16f, p.text, true))
+        wrap.addView(card, FrameLayout.LayoutParams(MATCH, WRAP))
+        return wrap
+    }
+
+    private inner class RowAdapter : BaseAdapter() {
+        override fun getCount(): Int = rows.size
+        override fun getItem(position: Int): Any = rows[position]
+        override fun getItemId(position: Int): Long = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View = buildRow(rows[position])
+        override fun areAllItemsEnabled(): Boolean = false
+        override fun isEnabled(position: Int): Boolean =
+            rows[position].type == T_EXPENSE || rows[position].type == T_DAY
     }
 }

@@ -15,15 +15,22 @@ class ExpenseWidget : AppWidgetProvider() {
     }
 
     companion object {
+        private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+
         fun build(ctx: Context): RemoteViews {
             val total = Db(ctx).total(Dates.startOfDay(0), Dates.startOfDay(1))
             val rv = RemoteViews(ctx.packageName, R.layout.widget)
-            rv.setTextViewText(R.id.w_total, "Today " + money(total))
-            val pi = PendingIntent.getActivity(
-                ctx, 0, Intent(ctx, VoiceActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            rv.setOnClickPendingIntent(R.id.w_root, pi)
+            rv.setTextViewText(R.id.w_label, "Today")
+            rv.setTextViewText(R.id.w_total, money(total))
+
+            // Tap anywhere on the widget: speak an expense.
+            val voice = PendingIntent.getActivity(ctx, 0, Intent(ctx, VoiceActivity::class.java), FLAGS)
+            rv.setOnClickPendingIntent(R.id.w_root, voice)
+
+            // Tap the +: open the app with the add form.
+            val addIntent = Intent(ctx, MainActivity::class.java).putExtra("open_add", true)
+            val add = PendingIntent.getActivity(ctx, 1, addIntent, FLAGS)
+            rv.setOnClickPendingIntent(R.id.w_add, add)
             return rv
         }
 
