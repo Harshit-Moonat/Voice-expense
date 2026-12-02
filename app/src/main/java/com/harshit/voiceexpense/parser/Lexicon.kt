@@ -13,7 +13,11 @@ internal object Lexicon {
         "the", "a", "an", "paid", "pay", "spent", "spend", "diya", "diye", "dia", "dena", "liye",
         "liya", "lia", "kharcha", "kharch", "kharche", "kiya", "maine", "mene", "humne", "mujhe",
         "add", "expense", "dala", "dalwaya", "daala", "bhara", "bhari", "kharida", "kharidi",
-        "par", "pe", "mein", "me", "ne", "sirf", "bas", "just", "only", "total", "rupe"
+        "par", "pe", "mein", "me", "ne", "sirf", "bas", "just", "only", "total", "rupe",
+        // Hinglish verbs and helpers: "sabji kharidi", "petrol dalwaya", "50 rupaye lage"
+        "kharidi", "kharida", "kharide", "kharid", "khareedi", "khareeda", "li", "lagaya", "lage",
+        "laga", "lagi", "bharwaya", "bharwayi", "bharwai", "dalvaya", "dalwayi", "dalwai", "di",
+        "gaya", "gayi", "gaye", "hua", "hui", "hue", "ho", "hai", "hain", "tha", "thi"
     )
 
     val conjunctions = setOf("and", "aur", "plus", "phir", "then", "tatha")

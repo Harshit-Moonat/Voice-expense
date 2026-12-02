@@ -1,12 +1,18 @@
 package com.harshit.voiceexpense
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognizerIntent
 import android.view.Gravity
+import android.view.View
+import android.view.Window
+import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.harshit.voiceexpense.parser.ExpenseItem
@@ -89,41 +95,85 @@ class VoiceActivity : Activity() {
         val p = palette()
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
-        box.setPadding(dp(22), dp(22), dp(22), dp(10))
-        box.addView(tv("Added ${items.size} expenses$whenText", 20f, p.text, true))
+        box.setPadding(dp(22), dp(22), dp(22), dp(18))
 
+        // header: green check + title
+        val head = LinearLayout(this)
+        head.gravity = Gravity.CENTER_VERTICAL
+        val checkBadge = FrameLayout(this)
+        checkBadge.background = rounded(p.primary, dp(16))
+        checkBadge.addView(icon(R.drawable.ic_check, 20, p.onPrimary), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+        head.addView(checkBadge, LinearLayout.LayoutParams(dp(32), dp(32)))
+        head.addView(
+            tv("Added ${items.size} expenses$whenText", 19f, p.text, true),
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) }
+        )
+        box.addView(head)
+
+        // one row per expense
+        var total = 0.0
         for (item in items) {
+            total += item.amount
             val cat = Categories.byName(item.category)
             val row = LinearLayout(this)
             row.gravity = Gravity.CENTER_VERTICAL
-            row.addView(icon(cat.icon, 20, cat.color))
+            val badge = FrameLayout(this)
+            badge.background = rounded((cat.color and 0x00FFFFFF) or 0x33000000, dp(12))
+            badge.addView(icon(cat.icon, 20, cat.color), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+            row.addView(badge, LinearLayout.LayoutParams(dp(36), dp(36)))
             row.addView(
                 tv(item.title, 16f, p.text),
-                LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(10); marginEnd = dp(8) }
+                LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(12); marginEnd = dp(8) }
             )
             row.addView(tv(money(item.amount), 16f, p.text, true))
             box.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
         }
+
+        // total
+        val line = View(this)
+        line.setBackgroundColor(p.chip)
+        box.addView(line, LinearLayout.LayoutParams(MATCH, dp(1)).apply { topMargin = dp(14) })
+        val totalRow = LinearLayout(this)
+        totalRow.addView(tv("Total", 14f, p.subtext), LinearLayout.LayoutParams(0, WRAP, 1f))
+        totalRow.addView(tv(money(total), 16f, p.text, true))
+        box.addView(totalRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+
         box.addView(
             tv("Heard: \"$said\"", 12f, p.subtext),
-            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(16) }
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) }
         )
 
-        val dialog = AlertDialog.Builder(this)
-            .setView(box)
-            .setPositiveButton("Done", null)
-            .setNeutralButton("Undo", null)
-            .create()
+        // buttons in the same style as the main screen
+        val undo = tv("Undo", 16f, 0xFFD9534F.toInt(), true)
+        undo.gravity = Gravity.CENTER
+        undo.setPadding(0, dp(14), 0, dp(14))
+        undo.background = btnBg(p.chip, dp(24))
+        val done = tv("Done", 16f, p.onPrimary, true)
+        done.gravity = Gravity.CENTER
+        done.setPadding(0, dp(14), 0, dp(14))
+        done.background = btnBg(p.primary, dp(24))
+        val buttons = LinearLayout(this)
+        buttons.addView(undo, LinearLayout.LayoutParams(0, WRAP, 1f))
+        buttons.addView(done, LinearLayout.LayoutParams(0, WRAP, 1.4f).apply { marginStart = dp(10) })
+        box.addView(buttons, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(18) })
+
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(box)
         dialog.window?.setBackgroundDrawable(rounded(p.surface, dp(24)))
-        dialog.setOnDismissListener { finish() }
+
+        val handler = Handler(Looper.getMainLooper())
+        dialog.setOnDismissListener {
+            handler.removeCallbacksAndMessages(null)
+            finish()
+        }
         dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.9f).toInt(),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
 
-        val done = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        done.setTextColor(p.primary)
         done.setOnClickListener { dialog.dismiss() }
-
-        val undo = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
-        undo.setTextColor(0xFFD9534F.toInt())
         undo.setOnClickListener {
             val db = Db(this)
             for (id in ids) db.delete(id)
@@ -131,5 +181,7 @@ class VoiceActivity : Activity() {
             Toast.makeText(this, "Undone", Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
+        // closes by itself, so the widget flow needs no extra tap
+        handler.postDelayed({ if (dialog.isShowing) dialog.dismiss() }, 8000)
     }
 }

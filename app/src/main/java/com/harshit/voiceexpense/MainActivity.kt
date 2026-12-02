@@ -279,8 +279,8 @@ class MainActivity : Activity() {
             lp(MATCH, WRAP).apply { topMargin = dp(6) }
         )
         drawer.addView(
-            menuItem(R.drawable.ic_info, "About", "Version 2.5") {
-                Toast.makeText(this, "Voice Expenses 2.5 · data stays on this phone", Toast.LENGTH_SHORT).show()
+            menuItem(R.drawable.ic_info, "About", "Version 2.6") {
+                Toast.makeText(this, "Voice Expenses 2.6 · data stays on this phone", Toast.LENGTH_SHORT).show()
             },
             lp(MATCH, WRAP).apply { topMargin = dp(6) }
         )

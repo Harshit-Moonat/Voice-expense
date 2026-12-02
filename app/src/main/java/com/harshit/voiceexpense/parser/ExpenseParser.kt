@@ -15,9 +15,9 @@ object ExpenseParser {
 
     private val dateRules = listOf(
         Regex("\\bday before yesterday\\b") to -2,
-        Regex("\\bparso\\b") to -2,
+        Regex("\\b(parso|parson|parsho)\\b") to -2,
         Regex("\\byesterday\\b") to -1,
-        Regex("\\bkal\\b") to -1
+        Regex("\\b(kal|cal|kaal)\\b") to -1
     )
     private val daysAgo = Regex("(\\d+)\\s+days?\\s+ago")
     private val today = Regex("\\b(today|aaj)\\b")

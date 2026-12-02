@@ -112,6 +112,21 @@ object ParserCases {
         c("200 petrol 2 days ago", i("Petrol", 200, "Fuel"), day = -2),
         c("petrol 200 day before yesterday", i("Petrol", 200, "Fuel"), day = -2),
 
+        // ---- found while testing on the phone ----
+        c("200 ka petrol 100 ki sabji", i("Petrol", 200, "Fuel"), i("Sabzi", 100, "Groceries")),
+        c("200 ka petrol 50 ki sabji", i("Petrol", 200, "Fuel"), i("Sabzi", 50, "Groceries")),
+        c("Cal sabji 50 rs", i("Sabzi", 50, "Groceries"), day = -1),
+        c("kaal 100 ka doodh", i("Doodh", 100, "Groceries"), day = -1),
+        c("parson 100 ka doodh", i("Doodh", 100, "Groceries"), day = -2),
+        c("kal 50 rs ki sabji kharidi", i("Sabzi", 50, "Groceries"), day = -1),
+        c("kal 50 rs ki sabji खरीदी", i("Sabzi", 50, "Groceries"), day = -1),
+        c("कल 50 रुपये की सब्जी खरीदी", i("Sabzi", 50, "Groceries"), day = -1),
+        c("maine sabji kharidi 80 ki", i("Sabzi", 80, "Groceries")),
+        c("petrol 200 ka bharwaya", i("Petrol", 200, "Fuel")),
+        c("पेट्रोल 200 का भरवाया", i("Petrol", 200, "Fuel")),
+        c("मैंने 150 का दूध लिया", i("Doodh", 150, "Groceries")),
+        c("100 rupaye lage petrol mein", i("Petrol", 100, "Fuel")),
+
         // ---- Hindi script (when the recogniser answers in Devanagari) ----
         c("२०० का पेट्रोल", i("Petrol", 200, "Fuel")),
         c("दो सौ रुपये पेट्रोल", i("Petrol", 200, "Fuel")),
