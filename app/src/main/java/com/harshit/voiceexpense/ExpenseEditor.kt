@@ -4,15 +4,17 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.content.res.ColorStateList
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.WindowManager
-import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Spinner
+import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -29,6 +31,7 @@ object ExpenseEditor {
             cal.set(presetDay.get(Calendar.YEAR), presetDay.get(Calendar.MONTH), presetDay.get(Calendar.DAY_OF_MONTH))
         }
         var catPicked = false
+        var selected = Categories.indexOf(existing?.category ?: "Other")
 
         val box = LinearLayout(act)
         box.orientation = LinearLayout.VERTICAL
@@ -57,17 +60,54 @@ object ExpenseEditor {
         if (existing != null) note.setText(existing.note)
         box.addView(note, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        val spinner = Spinner(act)
-        spinner.adapter = ArrayAdapter(
-            act, android.R.layout.simple_spinner_dropdown_item,
-            Categories.all.map { it.emoji + "  " + it.name }
-        )
-        spinner.setSelection(Categories.indexOf(existing?.category ?: "Other"))
-        spinner.setOnTouchListener { _, _ -> catPicked = true; false }
+        // Category chips with vector icons
+        val chipBoxes = ArrayList<LinearLayout>()
+        val chipIcons = ArrayList<ImageView>()
+        val chipLabels = ArrayList<TextView>()
+        val catScroll = HorizontalScrollView(act)
+        catScroll.isHorizontalScrollBarEnabled = false
+
+        fun applySelection() {
+            for (i in chipBoxes.indices) {
+                val on = i == selected
+                chipBoxes[i].background = act.btnBg(if (on) p.primary else p.chip, act.dp(16))
+                chipLabels[i].setTextColor(if (on) p.onPrimary else p.text)
+                chipIcons[i].imageTintList = ColorStateList.valueOf(if (on) p.onPrimary else Categories.all[i].color)
+            }
+            if (selected in chipBoxes.indices) {
+                val left = chipBoxes[selected].left
+                catScroll.post { catScroll.smoothScrollTo(maxOf(0, left - act.dp(24)), 0) }
+            }
+        }
+
+        val catRow = LinearLayout(act)
+        for ((i, c) in Categories.all.withIndex()) {
+            val chip = LinearLayout(act)
+            chip.gravity = Gravity.CENTER_VERTICAL
+            chip.setPadding(act.dp(12), act.dp(8), act.dp(14), act.dp(8))
+            val ic = act.icon(c.icon, 18, c.color)
+            val lb = act.tv(c.name, 14f, p.text, true)
+            chip.addView(ic)
+            chip.addView(lb, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = act.dp(6) })
+            chip.setOnClickListener {
+                catPicked = true
+                selected = i
+                applySelection()
+            }
+            catRow.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = act.dp(8) })
+            chipBoxes.add(chip)
+            chipIcons.add(ic)
+            chipLabels.add(lb)
+        }
+        catScroll.addView(catRow)
+        applySelection()
 
         note.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) {
-                if (!catPicked) spinner.setSelection(Categories.indexOf(Categories.guess(s?.toString() ?: "")))
+                if (!catPicked) {
+                    selected = Categories.indexOf(Categories.guess(s?.toString() ?: ""))
+                    applySelection()
+                }
             }
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -85,7 +125,8 @@ object ExpenseEditor {
                 chip.background = act.btnBg(p.chip, act.dp(16))
                 chip.setOnClickListener {
                     note.setText(n)
-                    spinner.setSelection(Categories.indexOf(c))
+                    selected = Categories.indexOf(c)
+                    applySelection()
                 }
                 row.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = act.dp(8) })
             }
@@ -94,18 +135,25 @@ object ExpenseEditor {
         }
 
         box.addView(act.tv("Category", 12f, p.subtext), LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = act.dp(14) })
-        box.addView(spinner, LinearLayout.LayoutParams(MATCH, WRAP))
+        box.addView(catScroll, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = act.dp(6) })
 
         // Date + time
-        val dateBtn = act.tv("", 15f, p.text, true)
-        val timeBtn = act.tv("", 15f, p.text, true)
-        for (b in listOf(dateBtn, timeBtn)) {
+        val dateLabel = act.tv("", 15f, p.text, true)
+        val timeLabel = act.tv("", 15f, p.text, true)
+        fun whenButton(iconRes: Int, label: TextView): LinearLayout {
+            val b = LinearLayout(act)
+            b.gravity = Gravity.CENTER_VERTICAL
             b.setPadding(act.dp(14), act.dp(12), act.dp(14), act.dp(12))
             b.background = act.btnBg(p.chip, act.dp(14))
+            b.addView(act.icon(iconRes, 18, p.primary))
+            b.addView(label, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = act.dp(8) })
+            return b
         }
+        val dateBtn = whenButton(R.drawable.ic_calendar, dateLabel)
+        val timeBtn = whenButton(R.drawable.ic_clock, timeLabel)
         fun refreshButtons() {
-            dateBtn.text = "📅  " + SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(cal.time)
-            timeBtn.text = "🕒  " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(cal.time)
+            dateLabel.text = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(cal.time)
+            timeLabel.text = SimpleDateFormat("h:mm a", Locale.getDefault()).format(cal.time)
         }
         refreshButtons()
         dateBtn.setOnClickListener {
@@ -131,10 +179,10 @@ object ExpenseEditor {
                 cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), false
             ).show()
         }
-        val when_ = LinearLayout(act)
-        when_.addView(dateBtn, LinearLayout.LayoutParams(0, WRAP, 1f))
-        when_.addView(timeBtn, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = act.dp(10) })
-        box.addView(when_, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = act.dp(14) })
+        val whenRow = LinearLayout(act)
+        whenRow.addView(dateBtn, LinearLayout.LayoutParams(0, WRAP, 1f))
+        whenRow.addView(timeBtn, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = act.dp(10) })
+        box.addView(whenRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = act.dp(14) })
 
         val builder = AlertDialog.Builder(act)
             .setView(box)
@@ -158,7 +206,7 @@ object ExpenseEditor {
                 return@setOnClickListener
             }
             val n = note.text.toString().trim().ifEmpty { "Misc" }.replaceFirstChar { it.uppercase() }
-            val cat = Categories.all[spinner.selectedItemPosition].name
+            val cat = Categories.all[selected].name
             if (existing == null) db.add(a, n, cat, cal.timeInMillis)
             else db.update(existing.id, a, n, cat, cal.timeInMillis)
             ExpenseWidget.refresh(act)

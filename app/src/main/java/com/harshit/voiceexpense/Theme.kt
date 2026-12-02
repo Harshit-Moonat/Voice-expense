@@ -9,6 +9,8 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 
 const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -49,4 +51,14 @@ fun Context.tv(text: String, size: Float, color: Int, bold: Boolean = false): Te
     t.setTextColor(color)
     if (bold) t.typeface = Typeface.DEFAULT_BOLD
     return t
+}
+
+/** Tinted vector icon of a fixed size (padding shrinks the glyph inside the box). */
+fun Context.icon(res: Int, sizeDp: Int, tint: Int, padDp: Int = 0): ImageView {
+    val v = ImageView(this)
+    v.setImageResource(res)
+    v.imageTintList = ColorStateList.valueOf(tint)
+    v.setPadding(dp(padDp), dp(padDp), dp(padDp), dp(padDp))
+    v.layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+    return v
 }

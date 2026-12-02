@@ -17,20 +17,28 @@ class ExpenseWidget : AppWidgetProvider() {
     companion object {
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
+        private fun openApp(ctx: Context, extra: String): Intent =
+            Intent(ctx, MainActivity::class.java)
+                .putExtra(extra, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
         fun build(ctx: Context): RemoteViews {
             val total = Db(ctx).total(Dates.startOfDay(0), Dates.startOfDay(1))
             val rv = RemoteViews(ctx.packageName, R.layout.widget)
             rv.setTextViewText(R.id.w_label, "Today")
-            rv.setTextViewText(R.id.w_total, money(total))
+            rv.setTextViewText(R.id.w_total, moneyCompact(total))
 
-            // Tap anywhere on the widget: speak an expense.
+            // Mic circle / empty areas: speak an expense.
             val voice = PendingIntent.getActivity(ctx, 0, Intent(ctx, VoiceActivity::class.java), FLAGS)
             rv.setOnClickPendingIntent(R.id.w_root, voice)
 
-            // Tap the +: open the app with the add form.
-            val addIntent = Intent(ctx, MainActivity::class.java).putExtra("open_add", true)
-            val add = PendingIntent.getActivity(ctx, 1, addIntent, FLAGS)
+            // + : open the app with the add form.
+            val add = PendingIntent.getActivity(ctx, 1, openApp(ctx, "open_add"), FLAGS)
             rv.setOnClickPendingIntent(R.id.w_add, add)
+
+            // Middle (Today + amount): open the app on today's list to review / fix entries.
+            val today = PendingIntent.getActivity(ctx, 2, openApp(ctx, "open_today"), FLAGS)
+            rv.setOnClickPendingIntent(R.id.w_center, today)
             return rv
         }
 

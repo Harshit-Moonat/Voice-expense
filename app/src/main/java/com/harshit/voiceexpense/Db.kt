@@ -31,6 +31,14 @@ fun money(d: Double): String {
     return "₹" + indian(whole) + if (frac == 0) "" else String.format(Locale.US, ".%02d", frac)
 }
 
+/** Short form for tight spaces (widget): 126000 -> ₹1.26 L */
+fun moneyCompact(d: Double): String {
+    fun t(x: Double) = String.format(Locale.US, "%.2f", x).trimEnd('0').trimEnd('.')
+    if (d >= 10000000.0) return "₹" + t(d / 10000000.0) + " Cr"
+    if (d >= 100000.0) return "₹" + t(d / 100000.0) + " L"
+    return money(d)
+}
+
 object Dates {
     fun startOfDay(offsetDays: Int = 0): Long = dayStart(Calendar.getInstance(), offsetDays)
 

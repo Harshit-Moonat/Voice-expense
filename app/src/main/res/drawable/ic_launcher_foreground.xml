@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- pale badge circle (inside the 66dp safe zone) -->
+    <path
+        android:fillColor="#DDEEE4"
+        android:pathData="M23,54a31,31 0 1,0 62,0a31,31 0 1,0 -62,0Z" />
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="1.15"
+        android:scaleY="1.15">
+
+        <!-- mic capsule -->
+        <path
+            android:fillColor="#2F7D5B"
+            android:pathData="M46,43a8,8 0 0,1 16,0V52a8,8 0 0,1 -16,0Z" />
+
+        <!-- holder arc -->
+        <path
+            android:pathData="M41,50a13,13 0 0,0 26,0"
+            android:strokeColor="#2F7D5B"
+            android:strokeLineCap="round"
+            android:strokeWidth="3" />
+
+        <!-- stem + base -->
+        <path
+            android:pathData="M54,63V71M46,71H62"
+            android:strokeColor="#2F7D5B"
+            android:strokeLineCap="round"
+            android:strokeWidth="3" />
+
+        <!-- rupee sign inside the capsule -->
+        <path
+            android:pathData="M50,41.5H58M50,45H58M51,41.5H53a3.5,3.5 0 0,1 0,7H51L57,56"
+            android:strokeColor="#EAF5EE"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="1.6" />
+    </group>
+</vector>
