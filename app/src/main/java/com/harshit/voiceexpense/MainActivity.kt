@@ -1,8 +1,11 @@
 package com.harshit.voiceexpense
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -56,6 +59,83 @@ class MainActivity : Activity() {
     private val drawerWidth: Int get() = dp(280)
 
     private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(themedContext(base))
+    }
+
+    private fun themeLabel(): String = when (Prefs.theme(this)) {
+        Prefs.THEME_LIGHT -> "Light"
+        Prefs.THEME_DARK -> "Dark"
+        else -> "System default"
+    }
+
+    private fun voiceLabel(): String = when (Prefs.voiceLang(this)) {
+        Prefs.VOICE_HINDI -> "Hindi"
+        Prefs.VOICE_BOTH -> "English + Hindi"
+        else -> "English (India)"
+    }
+
+    private fun showThemeDialog() {
+        showChoiceDialog(
+            "Theme", Prefs.theme(this),
+            listOf(
+                Triple(Prefs.THEME_SYSTEM, "System default", "Follows your phone"),
+                Triple(Prefs.THEME_LIGHT, "Light", "Always light"),
+                Triple(Prefs.THEME_DARK, "Dark", "Always dark")
+            )
+        ) { Prefs.saveTheme(this, it) }
+    }
+
+    private fun showVoiceDialog() {
+        showChoiceDialog(
+            "Voice language", Prefs.voiceLang(this),
+            listOf(
+                Triple(Prefs.VOICE_ENGLISH, "English (India)", "Best for Hinglish in English letters"),
+                Triple(Prefs.VOICE_HINDI, "Hindi", "Understands Hindi, may answer in Devanagari"),
+                Triple(Prefs.VOICE_BOTH, "English + Hindi", "Listens for both, if your phone supports it")
+            )
+        ) { Prefs.saveVoiceLang(this, it) }
+    }
+
+    /** Small single-choice picker in the app's own style. Saves, then rebuilds the screen. */
+    private fun showChoiceDialog(
+        title: String,
+        current: Int,
+        options: List<Triple<Int, String, String>>,
+        onPick: (Int) -> Unit
+    ) {
+        setDrawer(false)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(22), dp(20), dp(14))
+        box.addView(tv(title, 20f, p.text, true))
+        val dialog = AlertDialog.Builder(this).setView(box).create()
+        for ((value, label, sub) in options) {
+            val row = LinearLayout(this)
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(dp(14), dp(12), dp(14), dp(12))
+            row.background = btnBg(if (value == current) p.chip else p.surface, dp(14))
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            col.addView(tv(label, 16f, p.text, true))
+            col.addView(tv(sub, 12f, p.subtext))
+            row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+            val check = icon(R.drawable.ic_check, 24, p.primary)
+            check.visibility = if (value == current) View.VISIBLE else View.INVISIBLE
+            row.addView(check)
+            row.setOnClickListener {
+                dialog.dismiss()
+                if (value != current) {
+                    onPick(value)
+                    recreate()
+                }
+            }
+            box.addView(row, lp(MATCH, WRAP).apply { topMargin = dp(8) })
+        }
+        dialog.window?.setBackgroundDrawable(rounded(p.surface, dp(24)))
+        dialog.show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,12 +210,12 @@ class MainActivity : Activity() {
         // Total card
         val card = LinearLayout(this)
         card.orientation = LinearLayout.VERTICAL
-        card.background = rounded(p.primary, dp(24))
+        card.background = rounded(p.card, dp(24))
         card.setPadding(dp(20), dp(16), dp(20), dp(16))
-        val cardLabel = tv("Total spent", 13f, p.onPrimary)
+        val cardLabel = tv("Total spent", 13f, p.onCard)
         cardLabel.alpha = 0.8f
-        totalAmount = tv("", 38f, p.onPrimary, true)
-        totalSub = tv("", 13f, p.onPrimary)
+        totalAmount = tv("", 38f, p.onCard, true)
+        totalSub = tv("", 13f, p.onCard)
         totalSub.alpha = 0.8f
         card.addView(cardLabel)
         card.addView(totalAmount)
@@ -183,16 +263,24 @@ class MainActivity : Activity() {
         drawer.addView(tv("Voice Expenses", 20f, p.text, true))
         drawer.addView(tv("Your personal expense tracker", 13f, p.subtext))
         drawer.addView(
-            menuItem(R.drawable.ic_backup, "Backup & restore", "Coming soon") { soon() },
+            menuItem(R.drawable.ic_theme, "Theme", themeLabel()) { showThemeDialog() },
             lp(MATCH, WRAP).apply { topMargin = dp(28) }
+        )
+        drawer.addView(
+            menuItem(R.drawable.ic_mic, "Voice language", voiceLabel()) { showVoiceDialog() },
+            lp(MATCH, WRAP).apply { topMargin = dp(6) }
+        )
+        drawer.addView(
+            menuItem(R.drawable.ic_backup, "Backup & restore", "Coming soon") { soon() },
+            lp(MATCH, WRAP).apply { topMargin = dp(6) }
         )
         drawer.addView(
             menuItem(R.drawable.ic_settings, "Settings", "Coming soon") { soon() },
             lp(MATCH, WRAP).apply { topMargin = dp(6) }
         )
         drawer.addView(
-            menuItem(R.drawable.ic_info, "About", "Version 2.3") {
-                Toast.makeText(this, "Voice Expenses 2.3 · data stays on this phone", Toast.LENGTH_SHORT).show()
+            menuItem(R.drawable.ic_info, "About", "Version 2.5") {
+                Toast.makeText(this, "Voice Expenses 2.5 · data stays on this phone", Toast.LENGTH_SHORT).show()
             },
             lp(MATCH, WRAP).apply { topMargin = dp(6) }
         )

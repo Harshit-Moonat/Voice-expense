@@ -25,6 +25,8 @@ class Palette(val dark: Boolean) {
     val primary = if (dark) 0xFF5DBE92.toInt() else 0xFF2F7D5B.toInt()
     val onPrimary = if (dark) 0xFF08281A.toInt() else Color.WHITE
     val chip = if (dark) 0xFF22372D.toInt() else 0xFFDDEEE4.toInt()
+    val card = if (dark) 0xFF1F5C42.toInt() else 0xFF2F7D5B.toInt()
+    val onCard = if (dark) 0xFFE8F5EE.toInt() else Color.WHITE
     val scrim = 0x66000000
 }
 
@@ -61,4 +63,14 @@ fun Context.icon(res: Int, sizeDp: Int, tint: Int, padDp: Int = 0): ImageView {
     v.setPadding(dp(padDp), dp(padDp), dp(padDp), dp(padDp))
     v.layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
     return v
+}
+
+/** Applies the user's Light / Dark choice by overriding the night-mode flag. Use from attachBaseContext. */
+fun themedContext(base: Context): Context {
+    val mode = Prefs.theme(base)
+    if (mode == Prefs.THEME_SYSTEM) return base
+    val cfg = Configuration(base.resources.configuration)
+    val night = if (mode == Prefs.THEME_DARK) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+    cfg.uiMode = (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+    return base.createConfigurationContext(cfg)
 }

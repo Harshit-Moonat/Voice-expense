@@ -10,8 +10,8 @@ android {
         applicationId = "com.harshit.voiceexpense"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "2.3"
+        versionCode = 7
+        versionName = "2.5"
     }
     signingConfigs {
         getByName("debug") {
@@ -26,4 +26,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }
