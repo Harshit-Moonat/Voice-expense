@@ -76,6 +76,19 @@ class MainActivity : Activity() {
         else -> "English (India)"
     }
 
+    private fun voiceUiLabel(): String =
+        if (Prefs.voiceUi(this) == Prefs.VOICEUI_GOOGLE) "Google popup" else "In-app listening"
+
+    private fun showVoiceUiDialog() {
+        showChoiceDialog(
+            "Voice screen", Prefs.voiceUi(this),
+            listOf(
+                Triple(Prefs.VOICEUI_APP, "In-app listening", "Live words and a level meter"),
+                Triple(Prefs.VOICEUI_GOOGLE, "Google popup", "The classic system screen")
+            )
+        ) { Prefs.saveVoiceUi(this, it) }
+    }
+
     private fun showThemeDialog() {
         showChoiceDialog(
             "Theme", Prefs.theme(this),
@@ -271,6 +284,10 @@ class MainActivity : Activity() {
             lp(MATCH, WRAP).apply { topMargin = dp(6) }
         )
         drawer.addView(
+            menuItem(R.drawable.ic_other, "Voice screen", voiceUiLabel()) { showVoiceUiDialog() },
+            lp(MATCH, WRAP).apply { topMargin = dp(6) }
+        )
+        drawer.addView(
             menuItem(R.drawable.ic_backup, "Backup & restore", "Coming soon") { soon() },
             lp(MATCH, WRAP).apply { topMargin = dp(6) }
         )
@@ -279,8 +296,8 @@ class MainActivity : Activity() {
             lp(MATCH, WRAP).apply { topMargin = dp(6) }
         )
         drawer.addView(
-            menuItem(R.drawable.ic_info, "About", "Version 2.6") {
-                Toast.makeText(this, "Voice Expenses 2.6 · data stays on this phone", Toast.LENGTH_SHORT).show()
+            menuItem(R.drawable.ic_info, "About", "Version 2.7") {
+                Toast.makeText(this, "Voice Expenses 2.7 · data stays on this phone", Toast.LENGTH_SHORT).show()
             },
             lp(MATCH, WRAP).apply { topMargin = dp(6) }
         )

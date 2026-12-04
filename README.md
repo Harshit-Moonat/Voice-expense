@@ -1,4 +1,4 @@
-# Voice Expenses 2.6 (Android)
+# Voice Expenses 2.7 (Android)
 Say "100 rs on petrol" -> saved with date, time and category. Daily + monthly totals. Offline, no login.
 
 ## Build the APK (no Android Studio needed)
